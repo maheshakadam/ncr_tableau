@@ -68,7 +68,12 @@ def prepare_data():
     df["Is Completed"] = (status == "Completed").astype(int)
     df["Is Cancelled"] = status.str.startswith("Cancelled").astype(int)
     df["Cancellation Reason"] = df["Driver Cancellation Reason"].fillna(
-        df["Reason for cancelling by Customer"])
+        df["Reason for cancelling by Customer"]).replace({
+            "Driver is not moving towards pickup location": "Driver not moving to pickup",
+            "More than permitted people in there": "Too many passengers",
+            "Personal & Car related issues": "Personal / car issues",
+            "The customer was coughing/sick": "Customer was unwell",
+        })
     df["Cancelled By"] = status.map(
         {"Cancelled by Driver": "Driver", "Cancelled by Customer": "Customer"})
     for c in ("Cancelled Rides by Customer", "Cancelled Rides by Driver", "Incomplete Rides"):
@@ -152,9 +157,12 @@ CALCS = {
     "C_CustRating": ("Avg Customer Rating", "real", "measure", "quantitative", "AVG([Customer Rating])", ["Customer Rating"], []),
     "C_ETA": ("Avg Pickup ETA (min)", "real", "measure", "quantitative", "AVG([Avg VTAT])", ["Avg VTAT"], []),
     "C_Dist": ("Avg Ride Distance (km)", "real", "measure", "quantitative", "AVG([Ride Distance])", ["Ride Distance"], []),
+    "C_Total": ("Filtered Total Bookings", "integer", "measure", "quantitative",
+                "{FIXED : COUNT(IF [Calculation_C_Filter] THEN [Booking ID] END)}",
+                ["Booking ID"], ["C_Filter"]),
     "C_Share": ("Share of Bookings", "real", "measure", "quantitative",
-                "COUNT([Booking ID]) / MIN({EXCLUDE [Booking Status] : COUNT([Booking ID])})",
-                ["Booking ID", "Booking Status"], []),
+                "COUNT([Booking ID]) / MIN([Calculation_C_Total])",
+                ["Booking ID"], ["C_Total"]),
     "C_Filter": ("Dashboard Filter", "boolean", "dimension", "nominal", FILTER_FORMULA,
                  ["Quarter", "Vehicle Type", "Time of Day"], []),
     "C_FilterCanc": ("Cancellation Filter", "boolean", "dimension", "nominal",
